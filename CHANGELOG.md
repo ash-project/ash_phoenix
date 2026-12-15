@@ -11,6 +11,21 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v2.3.27](https://github.com/ash-project/ash_phoenix/compare/v2.3.26...v2.3.27) (2026-12-15)
+
+
+
+
+### Bug Fixes:
+
+* [security] apply field policies to FilterForm attribute and aggregate filters ([CVE-2026-149224](https://cna.erlef.org/cves/CVE-2026-149224.html), [GHSA-9j89-x2fw-gqv7](https://github.com/ash-project/ash_phoenix/security/advisories/GHSA-9j89-x2fw-gqv7)) by [@zachdaniel](https://github.com/zachdaniel)
+
+* rename nested forms when validate matches a row at a new index (#495) by [@emadshaaban92](https://github.com/emadshaaban92) [(#495)](https://github.com/ash-project/ash_phoenix/pull/495)
+
+* don't match nested rows to forms of a different _form_type (#494) by [@emadshaaban92](https://github.com/emadshaaban92) [(#494)](https://github.com/ash-project/ash_phoenix/pull/494)
+
+* don't generate duplicate directors on gen.lie (#491) by Bryce Tyre [(#491)](https://github.com/ash-project/ash_phoenix/pull/491)
+
 ## [v2.3.26](https://github.com/ash-project/ash_phoenix/compare/v2.3.25...v2.3.26) (2026-10-25)
 
 
