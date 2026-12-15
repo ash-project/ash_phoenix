@@ -590,7 +590,13 @@ defmodule AshPhoenix.FilterForm do
   defp build_ref(related_resource, path, field, arguments) do
     case Ash.Resource.Info.public_calculation(related_resource, field) do
       nil ->
-        {:ok, Ash.Expr.expr(^Ash.Expr.ref(List.wrap(path), field))}
+        {:ok,
+         %Ash.Query.Ref{
+           attribute: field,
+           relationship_path: List.wrap(path),
+           resource: related_resource,
+           input?: true
+         }}
 
       %{calculation: {module, calc_opts}} = calc ->
         with {:ok, input} <-
