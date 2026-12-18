@@ -1393,7 +1393,12 @@ defmodule AshPhoenix.Form do
               Enum.all?(pkey_fields, fn field ->
                 case Map.fetch(params, to_string(field)) do
                   {:ok, params_value} ->
-                    form_value = AshPhoenix.Form.value(nested_form, field)
+                    form_value =
+                      if nested_form.data do
+                        Map.get(nested_form.data, field)
+                      else
+                        AshPhoenix.Form.value(nested_form, field)
+                      end
 
                     params_value == form_value or
                       (not is_nil(String.Chars.impl_for(form_value)) and
