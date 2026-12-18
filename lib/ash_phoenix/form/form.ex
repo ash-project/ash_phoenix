@@ -1387,24 +1387,24 @@ defmodule AshPhoenix.Form do
           if is_map(params) and
                params["_form_type"] in [nil, to_string(nested_form.type)] do
             pkey_fields = Ash.Resource.Info.primary_key(nested_form.resource)
+            posted_pkey_fields = Enum.filter(pkey_fields, &Map.has_key?(params, to_string(&1)))
+            index_id = root_form.id <> "_#{key}_#{index}"
 
-            if Enum.any?(pkey_fields) &&
-                 Enum.all?(pkey_fields, &Map.has_key?(params, to_string(&1))) do
-              Enum.all?(pkey_fields, fn field ->
-                case Map.fetch(params, to_string(field)) do
-                  {:ok, params_value} ->
-                    form_value = AshPhoenix.Form.value(nested_form, field)
+            cond do
+              posted_pkey_fields == [] ->
+                nested_form.id == index_id
 
-                    params_value == form_value or
-                      (not is_nil(String.Chars.impl_for(form_value)) and
-                         params_value == to_string(form_value))
+              posted_pkey_fields == pkey_fields ->
+                pkey_values_match?(nested_form, params, pkey_fields)
 
-                  _ ->
-                    false
-                end
-              end)
-            else
-              nested_form.id == root_form.id <> "_#{key}_#{index}"
+              true ->
+                partial_pkey_match?(
+                  nested_form,
+                  List.wrap(root_form.forms[key]),
+                  params,
+                  posted_pkey_fields,
+                  index_id
+                )
             end
           else
             false
@@ -1628,10 +1628,12 @@ defmodule AshPhoenix.Form do
                 Enum.with_index(form_params || [])
               end
 
+            matches = match_rows_to_forms(form_params, form, key, matcher)
+
             new_forms =
               form_params
               |> Enum.reduce(forms, fn {params, index}, forms ->
-                case Enum.find(form.forms[key] || [], &matcher.(&1, params, form, key, index)) do
+                case Map.get(matches, index) do
                   nil ->
                     opts = update_opts(opts, nil, params)
 
@@ -4332,6 +4334,84 @@ defmodule AshPhoenix.Form do
       else
         {key, do_replace_form_names(nested, {original_name, new_name}, {original_id, new_id})}
       end
+    end)
+  end
+
+  defp match_rows_to_forms(rows, parent, key, matcher) do
+    forms = List.wrap(parent.forms[key])
+    forms_by_id = Map.new(forms, &{&1.id, &1})
+    form_at_index = &List.wrap(forms_by_id[parent.id <> "_#{key}_#{&1}"])
+
+    {matches, unmatched} =
+      match_rows_at_index(rows, {%{}, forms}, form_at_index, parent, key, matcher)
+
+    {matches, _unmatched} =
+      Enum.reduce(rows, {matches, unmatched}, &match_row(&1, forms, &2, parent, key, matcher))
+
+    matches
+  end
+
+  defp match_rows_at_index(rows, {matches, _} = acc, form_at_index, parent, key, matcher) do
+    {new_matches, _} =
+      new_acc =
+      Enum.reduce(rows, acc, fn {_params, index} = row, acc ->
+        match_row(row, form_at_index.(index), acc, parent, key, matcher)
+      end)
+
+    if map_size(new_matches) == map_size(matches) do
+      new_acc
+    else
+      match_rows_at_index(rows, new_acc, form_at_index, parent, key, matcher)
+    end
+  end
+
+  defp match_row({_params, index}, _candidates, {matches, _} = acc, _parent, _key, _matcher)
+       when is_map_key(matches, index),
+       do: acc
+
+  defp match_row({params, index}, candidates, {matches, unmatched} = acc, parent, key, matcher) do
+    parent = %{parent | forms: Map.put(parent.forms, key, unmatched)}
+
+    case Enum.find(candidates, &matcher.(&1, params, parent, key, index)) do
+      nil -> acc
+      form -> {Map.put(matches, index, form), Enum.reject(unmatched, &(&1.id == form.id))}
+    end
+  end
+
+  defp partial_pkey_match?(form, unmatched, params, pkey_fields, index_id) do
+    has_values? = &(&1.data != nil and pkey_values_match?(&1, params, pkey_fields))
+
+    if form.id == index_id or has_values?.(form) do
+      at_index = Enum.find(unmatched, &(&1.id == index_id))
+
+      match =
+        if at_index && has_values?.(at_index) do
+          at_index
+        else
+          Enum.find(unmatched, has_values?) || at_index
+        end
+
+      match != nil and match.id == form.id
+    else
+      false
+    end
+  end
+
+  defp pkey_values_match?(form, params, pkey_fields) do
+    Enum.all?(pkey_fields, fn field ->
+      params_value = Map.get(params, to_string(field))
+
+      form_value =
+        case form.data && get_data_value(form.data, field) do
+          nil -> value(form, field)
+          {:ok, %Ash.NotLoaded{}} -> nil
+          {:ok, value} -> value
+          :error -> nil
+        end
+
+      params_value == form_value or
+        (not is_nil(String.Chars.impl_for(form_value)) and
+           params_value == to_string(form_value))
     end)
   end
 
