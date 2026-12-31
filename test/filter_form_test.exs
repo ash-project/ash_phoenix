@@ -270,7 +270,7 @@ defmodule AshPhoenix.FilterFormTest do
                FilterForm.to_filter_map(form)
 
       assert Ash.Query.equivalent_to?(
-               Ash.Query.filter(Post, ^Ash.Filter.parse!(Post, filter)),
+               Ash.Query.filter_input(Post, filter),
                comments.text == "new"
              )
     end

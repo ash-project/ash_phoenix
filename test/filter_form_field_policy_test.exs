@@ -94,6 +94,25 @@ defmodule AshPhoenix.FilterFormFieldPolicyTest do
     assert names(params, @admin) == ["bob"]
   end
 
+  test "a stored filter map applied as input does not reveal the value" do
+    form =
+      FilterForm.new(Employee,
+        params: %{field: "salary", operator: "greater_than", value: "200000"}
+      )
+
+    {:ok, filter} = FilterForm.to_filter_map(form)
+
+    read = fn actor ->
+      Employee
+      |> Ash.Query.filter_input(filter)
+      |> Ash.read!(actor: actor)
+      |> Enum.map(& &1.name)
+    end
+
+    assert read.(@staff) == []
+    assert read.(@admin) == ["alice"]
+  end
+
   test "a filter on an aggregate the actor cannot see does not reveal its value" do
     params = %{field: "reports_salary", operator: "greater_than", value: "50000"}
 

@@ -38,6 +38,8 @@ defmodule AshPhoenix.FilterForm do
 
   # Or use one of the other filter functions
   AshPhoenix.FilterForm.to_filter_expression(filter_form)
+
+  # A map to store and apply later, as input: `Ash.Query.filter_input(query, filter_map)`
   AshPhoenix.FilterForm.to_filter_map(filter_form)
   ```
 
@@ -319,9 +321,24 @@ defmodule AshPhoenix.FilterForm do
   end
 
   @doc """
-  Returns a filter map that can be provided to `Ash.Filter.parse`
+  Returns a filter map that can be stored and applied later, for things like saved filters.
 
-  This allows for things like saving a stored filter. Does not currently support parameterizing calculations or functions.
+  The map is built from the form's params, which are user input, so apply it as input with
+  `Ash.Query.filter_input/2` or `Ash.Filter.parse_input/2`:
+
+  ```elixir
+  {:ok, filter} = AshPhoenix.FilterForm.to_filter_map(form)
+
+  # later
+  MyApp.Payroll.Employee
+  |> Ash.Query.filter_input(filter)
+  |> Ash.read!(actor: actor)
+  ```
+
+  Don't pass it to `Ash.Filter.parse/2` or `Ash.Query.filter/2`. They treat it as trusted,
+  developer-written input, so field policies don't apply to it and it can reach private fields.
+
+  Does not currently support parameterizing calculations or functions.
   """
   def to_filter_map(form) do
     if form.valid? do
