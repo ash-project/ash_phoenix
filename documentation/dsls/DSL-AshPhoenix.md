@@ -99,7 +99,7 @@ MyApp.Accounts.form_to_update_user(user, params: %{"email" => "placeholder@email
 Customize the definition of forms for code interfaces
 
 ### Nested DSLs
- * [form](#forms-form)
+ * [form](#formsform)
 
 
 ### Examples
